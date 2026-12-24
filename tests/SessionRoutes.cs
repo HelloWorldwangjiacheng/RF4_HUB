@@ -19,6 +19,41 @@ internal sealed partial class Offline
         public string Signature { get; } = RouteId(Calls);
     }
 
+    private sealed class RouteArguments : CSharpSyntaxRewriter
+    {
+        public override SyntaxNode? VisitArgument(ArgumentSyntax node)
+        {
+            if (node.Parent is ArgumentListSyntax { Parent: InvocationExpressionSyntax } &&
+                node.NameColon == null && node.RefKindKeyword.IsKind(SyntaxKind.None) &&
+                node.Expression is ParenthesizedExpressionSyntax outer)
+            {
+                var value = outer.Expression;
+                while (value is ParenthesizedExpressionSyntax inner) value = inner.Expression;
+                if (value is IdentifierNameSyntax) return node.WithExpression(value);
+            }
+            return base.VisitArgument(node);
+        }
+    }
+
+    private static string RouteCall(InvocationExpressionSyntax call) =>
+        string.Join(' ', new RouteArguments().Visit(call)!.DescendantTokens().Select(t => t.Text));
+
+    private static void CheckRouteCalls()
+    {
+        static string Call(string source) => RouteCall((InvocationExpressionSyntax)SyntaxFactory.ParseExpression(source));
+
+        var original = Call("vault.Save(input, work)");
+        Expect(original == Call("vault.Save((input), ((work)))") &&
+            original != Call("vault.Load(input, work)") &&
+            original != Call("vault.Save(work, input)") &&
+            Call("vault.Save((a + b) * c)") != Call("vault.Save(a + b * c)") &&
+            Call("vault.Save((a) + b)") != Call("vault.Save(a + b)") &&
+            Call("vault.Save((input.Id))") != Call("vault.Save(input.Id)") &&
+            Call("vault.Save(id: (input))") != Call("vault.Save(id: input)") &&
+            Call("vault.Save(in (input))") != Call("vault.Save(in input)"),
+            "route calls ignore redundant identifier parentheses but preserve meaningful changes");
+    }
+
     private static IEnumerable<Route> SessionRoutes()
     {
         var assembly = typeof(Offline).Assembly;
@@ -45,7 +80,7 @@ internal sealed partial class Offline
                 }
                 else if (call.Expression is not MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax receiver } ||
                     receiver.Identifier.ValueText is not ("vault" or "Vault" or "File" or "Disk" or "UnifiedEntry")) continue;
-                yield return string.Join(' ', call.DescendantTokens().Select(t => t.Text));
+                yield return RouteCall(call);
             }
         }
 
@@ -101,6 +136,7 @@ internal sealed partial class Offline
 
     private async Task CheckSessionRoutes()
     {
+        CheckRouteCalls();
         var expected = CheckedSessionRoutes();
         const string unsupported = "Faulted/HubError/此操作不受支持。";
         var input = JsonSerializer.SerializeToElement(new
