@@ -131,7 +131,7 @@ function modChanges(previous, proposed) {
   const rows = [...new Set([...before.keys(), ...after.keys()])].map(id => {
     const a = before.get(id), b = after.get(id)
     if (a && b && a.slot.packageId === b.slot.packageId && a.slot.enabled === b.slot.enabled) return ''
-    return line(esc((b || a).m.name), describe(a) + ' → ' + describe(b))
+    return line((b || a).m.name, describe(a) + ' → ' + describe(b))
   }).join('')
   return rows ? group(rows) : ''
 }
