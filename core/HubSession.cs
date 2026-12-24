@@ -10,6 +10,20 @@ public sealed partial class HubSession(Vault vault, Func<string, string> Chosen,
         var db = vault.State;
         var current = vault.Runtime();
         var saveIds = db.Worlds.Where(x => vault.HasSave(x.Id)).Select(x => x.Id).ToArray();
+        var builds = new List<object>();
+        var compatibleBuilds = new List<string>();
+        foreach (var r in vault.Builds())
+        {
+            var server = vault.Built("enhanced", r);
+            if (server?.Id is string id) compatibleBuilds.Add(id);
+            builds.Add(new
+            {
+                r.Commit, r.Date, r.Title, r.Stock, r.Simulator, r.Api, r.Game, r.Go, r.ServerVersion, r.Release, r.Compatibility, r.Host,
+                resourceTags = vault.ResourceTags(r).ToArray(),
+                clientReady = vault.Built("framework", r) != null, serverReady = server != null,
+                clientAvailable = vault.CanPrepare(r, true), serverAvailable = vault.CanPrepare(r, false)
+            });
+        }
         return new
         {
             db,
@@ -25,13 +39,8 @@ public sealed partial class HubSession(Vault vault, Func<string, string> Chosen,
                 api = Vault.Fallback.Api, supportedApis = new[] { Vault.OfcmVersion, Vault.WaterApi }, stock = Vault.EnhancedSourceVersion, buildSpace = Vault.BuildSpace,
                 simulatorPin = Vault.SimulatorPin, frameworkPin = Vault.FrameworkPin,
                 needsCatalog = vault.NeedsCatalog,
-                builds = vault.Builds().Select(r=>new {
-                    r.Commit,r.Date,r.Title,r.Stock,r.Simulator,r.Api,r.Game,r.Go,r.ServerVersion,r.Release,r.Compatibility,r.Host,
-                    resourceTags=vault.ResourceTags(r).ToArray(),
-                    clientReady=vault.Built("framework",r) != null, serverReady=vault.Built("enhanced",r) != null,
-                    clientAvailable=vault.CanPrepare(r,true), serverAvailable=vault.CanPrepare(r,false)
-                }).ToArray(),
-                compatibleBuilds = vault.Builds().Select(r => vault.Built("enhanced",r)?.Id).OfType<string>().ToArray()
+                builds,
+                compatibleBuilds
             },
             available = new DriveInfo(Path.GetPathRoot(vault.Root)!).AvailableFreeSpace,
             current,
