@@ -1,6 +1,4 @@
 using static Rf4Hub.SharedAssets;
-using Microsoft.Win32.SafeHandles;
-using System.Runtime.InteropServices;
 namespace Rf4Hub;
 
 public record SpaceUse(string When, long Unique, long Reused, long Idle, long Recovery, int Scanned, int Unreadable, Dictionary<string, long> Worlds,
@@ -14,20 +12,6 @@ public record HistorySpace(Dictionary<string, long> Backups, Dictionary<string, 
 
 public sealed partial class Vault
 {
-    // FILE_STANDARD_INFO, FileStandardInfo = 1. AllocationSize reflects
-    // cluster rounding, sparse extents and compression, unlike file length.
-    [StructLayout(LayoutKind.Sequential)]
-    private struct StandardInfo
-    {
-        public long AllocationSize, EndOfFile;
-        public uint NumberOfLinks;
-        public byte DeletePending, Directory;
-    }
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int infoClass,
-        out StandardInfo info, uint size);
-
     // Metadata only, requested via the space page. Count hard links by volume
     // and physical file index, never by content digest or matching filenames.
     public SpaceUse MeasureSpace(Work work)
@@ -86,8 +70,8 @@ public sealed partial class Vault
                     var key = (info.Volume, info.IndexHigh, info.IndexLow);
                     if (info.Links == 1 || !seen.ContainsKey(key))
                     {
-                        if (GetFileInformationByHandleEx(stream, 1, out var standard, (uint)Marshal.SizeOf<StandardInfo>()))
-                            allocated += standard.AllocationSize;
+                        if (GetAllocationSize(stream) is long allocationSize)
+                            allocated += allocationSize;
                         else
                         {
                             estimated++;

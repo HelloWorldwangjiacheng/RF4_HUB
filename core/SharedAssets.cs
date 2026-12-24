@@ -17,6 +17,25 @@ internal static class SharedAssets
     [DllImport("kernel32.dll", SetLastError = true)]
     internal static extern bool GetFileInformationByHandle(SafeFileHandle handle, out FileIdentity info);
 
+    // FILE_STANDARD_INFO, FileStandardInfo = 1. AllocationSize reflects
+    // cluster rounding, sparse extents and compression, unlike file length.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct StandardInfo
+    {
+        public long AllocationSize, EndOfFile;
+        public uint NumberOfLinks;
+        public byte DeletePending, Directory;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int infoClass,
+        out StandardInfo info, uint size);
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    internal static long? GetAllocationSize(SafeFileHandle handle) =>
+        GetFileInformationByHandleEx(handle, 1, out var info, (uint)Marshal.SizeOf<StandardInfo>())
+            ? info.AllocationSize : null;
+
     internal static bool SameFile(string a, string b)
     {
         using var first = File.OpenHandle(a, FileMode.Open, FileAccess.Read, FileShare.Read);
