@@ -9,7 +9,7 @@
     <AssemblyMetadata Include="OfcmApi" Value="$(OfcmApi)" />
     <EmbeddedResource Include="../integrations/OfcmBaseline.contracts.json" LogicalName="OfcmBaseline.contracts.json" />
     <EmbeddedResource Include="../integrations/InteropRuntime.json" LogicalName="InteropRuntime.json" />
-    <PackageReference Include="YamlDotNet" Version="18.1.1" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <!-- A clean development checkout can omit samples. A prepared or packaged build needs all four. -->
     <EmbeddedResource Condition="'$(RequireBundledSamples)' == 'true' Or Exists('$(SamplesDir)/OFCM-license.txt')"
         Include="$(SamplesDir)/community.ofcm.remote-shop-1.0.1.zip;
