@@ -29,8 +29,29 @@ internal sealed partial class Offline
         return new("v8.9.10", "4.0.25034", GetFileName(file), new FileInfo(file).Length, Disk.Sha(file));
     }
 
+    private void CheckDownloadSize()
+    {
+        using var vault = new Vault(Combine(temp, "download-size"));
+        var downloads = Combine(vault.Root, "downloads");
+        var zip = Combine(downloads, "package.zip");
+        var part = Combine(downloads, "pending.part");
+        var note = Combine(downloads, "notes.txt");
+        var other = Combine(downloads, "other.ZIP");
+        File.WriteAllBytes(zip, [1, 2, 3]);
+        File.WriteAllBytes(part, [4, 5]);
+        File.WriteAllText(note, "keep");
+        File.WriteAllText(other, "keep too");
+
+        var size = vault.DownloadSize();
+        vault.ClearDownloads();
+        Expect(size == 5 && vault.DownloadSize() == 0 && !File.Exists(zip) && !File.Exists(part) &&
+            File.ReadAllText(note) == "keep" && File.ReadAllText(other) == "keep too",
+            "download size counts only removable packages and keeps unrelated files");
+    }
+
     private void CheckLocalResources()
     {
+        CheckDownloadSize();
         using var requests = new NoRequests();
         using var http = new HttpClient(requests);
         var bundle = Combine(temp, "bundle", "components");
