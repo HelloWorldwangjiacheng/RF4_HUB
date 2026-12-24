@@ -422,7 +422,7 @@ internal sealed partial class HubForm
             await Until("$('themePage').value === 'chooser' && appearancePreview.source.id === 'neon-tide'");
             await Click("studioCancel");
             await Until("!studio && ui.tab === 'free-library' && document.activeElement.dataset.value === 'neon-tide'");
-            foreach (var id in new[] { "neon-tide", "lantern-festival", "lake-express", "mist-scroll", "summer-cove", "pixel-pier", "wild-north", "moonwake", "clear-sail", "contour" })
+            foreach (var id in RequiredThemeIds)
             {
                 await Click("previewFree", id);
                 await Until("studio?.free && appearancePreview.api===4 && ThemeHost.ready && ThemeHost.rendered==='home' && document.querySelector('#appLayer iframe')?.sandbox.value==='allow-scripts'");

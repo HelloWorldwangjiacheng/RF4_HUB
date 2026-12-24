@@ -2,6 +2,12 @@ namespace Rf4Hub;
 
 internal sealed partial class HubForm
 {
+    private static readonly IReadOnlyList<string> RequiredThemeIds =
+    [
+        "neon-tide", "lantern-festival", "lake-express", "mist-scroll", "summer-cove",
+        "pixel-pier", "wild-north", "moonwake", "clear-sail", "contour"
+    ];
+
     // Headless package check: exercise the same WebView and local catalog as
     // an interactive session. Neither a debug port nor an HTTP server is used.
     private async Task CheckStartup()
@@ -20,21 +26,17 @@ internal sealed partial class HubForm
                     Guard.Require(await core.ExecuteScriptAsync("window.RF4_SAFE_THEME === true && !selectedDesign()") == "true",
                         "Theme recovery failed.");
                 var ms = Program.Startup.ElapsedMilliseconds;
-                string[] required ={"web/guest.js","web/theme-host.js","web/theme-data.js","web/theme-host.css","web/html-theme.js","web/html-renderer.js","web/freedom.js","web/free-ui.js","web/theme-library.js","web/quick.js","web/solo-accounts.js","web/free.css","catalog/themes/neon-tide.rf4theme",
-                    "catalog/themes/lantern-festival.rf4theme",
-                    "catalog/themes/lake-express.rf4theme",
-                    "catalog/themes/mist-scroll.rf4theme",
-                    "catalog/themes/summer-cove.rf4theme",
-                    "catalog/themes/pixel-pier.rf4theme",
-                    "catalog/themes/wild-north.rf4theme",
-                    "catalog/themes/moonwake.rf4theme",
-                    "catalog/themes/clear-sail.rf4theme",
-                    "catalog/themes/contour.rf4theme","web/flow.css","web/flow.js","web/workshop.css","web/workshop.js","web/layout.css","web/layout.js","web/composition.js","web/shell.js","web/bridge.js",
+                string[] required =
+                [
+                    "web/guest.js","web/theme-host.js","web/theme-data.js","web/theme-host.css","web/html-theme.js","web/html-renderer.js","web/freedom.js","web/free-ui.js","web/theme-library.js","web/quick.js","web/solo-accounts.js","web/free.css",
+                    .. RequiredThemeIds.Select(id => $"catalog/themes/{id}.rf4theme"),
+                    "web/flow.css","web/flow.js","web/workshop.css","web/workshop.js","web/layout.css","web/layout.js","web/composition.js","web/shell.js","web/bridge.js",
                     "web/components/environment.js","web/components/home.js","catalog/appearance.json","web/translations.js","web/i18n.js","web/migration.js","web/themes.css","web/themes.js","web/art/harbor.svg",
                     "web/scenes/morning.svg","web/scenes/cabin.svg","web/scenes/bay.svg","web/scenes/blossom.svg",
                     "web/scenes/shore.svg","web/scenes/pack.svg","web/scenes/case.svg","web/scenes/book.svg",
                     "web/lake0.webp","web/lake1.webp","web/lake2.webp",
-                    "catalog/servers/stable.json","catalog/clients/steam-win64/depot-lock.json"};
+                    "catalog/servers/stable.json","catalog/clients/steam-win64/depot-lock.json"
+                ];
                 foreach (var file in required)
                     Guard.Require(File.Exists(Path.Combine(AppContext.BaseDirectory, file)), file);
                 Disk.Write(Path.Combine(vault.Root, "reports", "startup.json"), new
