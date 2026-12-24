@@ -117,6 +117,24 @@ test('main UI translations and runtime fallback', () => {
   }
 })
 
+test('native messages preserve paths when i18n loads before the dictionary', () => {
+  const preferences = {}
+  const context = vm.createContext({ db: { preferences }, document: { addEventListener() {} } })
+  vm.runInContext(read('i18n.js'), context)
+  vm.runInContext(read('translations.js'), context)
+  const { nativeText, translations } = vm.runInContext('({ nativeText, translations })', context)
+  const prefix = '找不到链接路径，请检查原游戏目录和资料库位置。文件：'
+  const file = 'D:\\玩家甲\\MOD $&\\进度.zip'
+  const suffix = '已保留原目录链接设置和游戏进度。'
+  const message = prefix + file + suffix
+  for (const lang of [...languages, 'zh']) {
+    preferences.language = lang
+    const expected = lang === 'zh' ? message : [translations[prefix][lang], file, translations[suffix][lang]].join(' ')
+    assert.equal(nativeText(message), expected)
+    assert.equal(nativeText('进入游戏' + file), '进入游戏' + file)
+  }
+})
+
 test('reject duplicate keys before evaluation, including escaped spellings', () => {
   assert.throws(() => checkTable('const translations = {"键": fail(), "\\u952e": {}}'), /Duplicate key 键/)
 })
