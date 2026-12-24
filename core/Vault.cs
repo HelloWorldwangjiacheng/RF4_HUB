@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Rf4Hub;
 
 // The state file is the commit point. Directories only become visible after the
@@ -197,8 +199,10 @@ public sealed partial class Vault : IDisposable
                 if (!File.Exists(Combine(Path, "operation.json")))
                     vault.DiscardStage(Path);
             }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Trace.WriteLine($"Stage cleanup failed during Dispose ({error.GetType().Name})");
+            }
         }
     }
     private void DiscardStage(string stage)
@@ -238,8 +242,10 @@ public sealed partial class Vault : IDisposable
                     {
                         DiscardStage(stage);
                     }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                    {
+                        Trace.WriteLine($"Stage cleanup failed during Recover ({error.GetType().Name})");
+                    }
                 }
                 continue;
             }
