@@ -5,76 +5,10 @@ package main
 import (
 	"os"
 	"strings"
-	"unsafe"
 
 	"github.com/OpenFisherCommunity/RF4_HUB/compatibility/internal/panelui"
-	"golang.org/x/sys/windows"
+	"github.com/OpenFisherCommunity/RF4_HUB/compatibility/internal/winlang"
 )
-
-var (
-	modKernelLauncher                       = windows.NewLazyDLL("kernel32.dll")
-	procLauncherGetUserPreferredUILanguages = modKernelLauncher.NewProc("GetUserPreferredUILanguages")
-	procLauncherGetUserDefaultUILanguage    = modKernelLauncher.NewProc("GetUserDefaultUILanguage")
-	procLauncherGetUserDefaultLocaleName    = modKernelLauncher.NewProc("GetUserDefaultLocaleName")
-)
-
-const (
-	launcherMuiLanguageName    = 0x08
-	launcherLocaleNameMaxBytes = 85
-)
-
-// detectPanelPreferredUILang 调用 GetUserPreferredUILanguages 取用户首选显示语言列表（MUI 格式）。
-func detectPanelPreferredUILang() string {
-	if procLauncherGetUserPreferredUILanguages.Find() != nil {
-		return ""
-	}
-	var numLangs, bufLen uint32
-	ret, _, _ := procLauncherGetUserPreferredUILanguages.Call(
-		uintptr(launcherMuiLanguageName),
-		uintptr(unsafe.Pointer(&numLangs)),
-		0,
-		uintptr(unsafe.Pointer(&bufLen)),
-	)
-	if ret == 0 || bufLen == 0 {
-		return ""
-	}
-	buf := make([]uint16, bufLen)
-	ret, _, _ = procLauncherGetUserPreferredUILanguages.Call(
-		uintptr(launcherMuiLanguageName),
-		uintptr(unsafe.Pointer(&numLangs)),
-		uintptr(unsafe.Pointer(&buf[0])),
-		uintptr(unsafe.Pointer(&bufLen)),
-	)
-	if ret == 0 {
-		return ""
-	}
-	return strings.TrimSpace(windows.UTF16ToString(buf))
-}
-
-// detectPanelDefaultUILangID 调用 GetUserDefaultUILanguage 取默认 UI 语言 LANGID。
-func detectPanelDefaultUILangID() uint16 {
-	if procLauncherGetUserDefaultUILanguage.Find() != nil {
-		return 0
-	}
-	langID, _, _ := procLauncherGetUserDefaultUILanguage.Call()
-	return uint16(langID)
-}
-
-// detectPanelDefaultLocaleName 调用 GetUserDefaultLocaleName 取默认 locale 名称（如 zh-CN、en-US）。
-func detectPanelDefaultLocaleName() string {
-	if procLauncherGetUserDefaultLocaleName.Find() != nil {
-		return ""
-	}
-	buf := make([]uint16, launcherLocaleNameMaxBytes)
-	ret, _, _ := procLauncherGetUserDefaultLocaleName.Call(
-		uintptr(unsafe.Pointer(&buf[0])),
-		uintptr(len(buf)),
-	)
-	if ret == 0 {
-		return ""
-	}
-	return strings.TrimSpace(windows.UTF16ToString(buf))
-}
 
 // panelLangIDToPrimarySubtag 把 LANGID 映射到主语言 subtag（zh/en/ru/fr/pt）。
 // 只支持 launcher 面板当前受支持的语言；其他返回空字符串。
@@ -98,15 +32,15 @@ func panelLangIDToPrimarySubtag(langID uint16) string {
 // detectPanelWindowsLanguageTag 综合调用 Windows API 与环境变量，
 // 返回当前 Windows 用户的首选语言标签（如 zh-CN、en-US），以及是否检测成功。
 func detectPanelWindowsLanguageTag() (string, bool) {
-	if tag := strings.TrimSpace(detectPanelPreferredUILang()); tag != "" {
+	if tag := strings.TrimSpace(winlang.PreferredUILanguage()); tag != "" {
 		return tag, true
 	}
-	if langID := detectPanelDefaultUILangID(); langID != 0 {
+	if langID := winlang.DefaultUILangID(); langID != 0 {
 		if subtag := panelLangIDToPrimarySubtag(langID); subtag != "" {
 			return subtag, true
 		}
 	}
-	if tag := strings.TrimSpace(detectPanelDefaultLocaleName()); tag != "" {
+	if tag := strings.TrimSpace(winlang.DefaultLocaleName()); tag != "" {
 		return tag, true
 	}
 	for _, name := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {

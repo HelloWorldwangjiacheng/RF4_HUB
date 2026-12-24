@@ -6,27 +6,17 @@ import (
 	"os"
 	"strings"
 	"sync/atomic"
-	"unsafe"
 
 	"github.com/OpenFisherCommunity/RF4_HUB/compatibility/internal/joini18n"
-	"golang.org/x/sys/windows"
-)
-
-const (
-	muiLanguageName    = 0x08
-	localeNameMaxBytes = 85
+	"github.com/OpenFisherCommunity/RF4_HUB/compatibility/internal/winlang"
 )
 
 var currentJoinLang atomic.Value
 
 var (
-	procGetUserPreferredUILanguages = modKernel.NewProc("GetUserPreferredUILanguages")
-	procGetUserDefaultUILanguage    = modKernel.NewProc("GetUserDefaultUILanguage")
-	procGetUserDefaultLocaleName    = modKernel.NewProc("GetUserDefaultLocaleName")
-
-	detectWindowsPreferredUILangFn   = detectWindowsPreferredUILang
-	detectWindowsDefaultUILangIDFn   = detectWindowsDefaultUILangID
-	detectWindowsDefaultLocaleNameFn = detectWindowsDefaultLocaleName
+	detectWindowsPreferredUILangFn   = winlang.PreferredUILanguage
+	detectWindowsDefaultUILangIDFn   = winlang.DefaultUILangID
+	detectWindowsDefaultLocaleNameFn = winlang.DefaultLocaleName
 )
 
 func init() {
@@ -73,56 +63,6 @@ func scanLanguageArg(args []string) string {
 		}
 	}
 	return ""
-}
-
-func detectWindowsPreferredUILang() string {
-	if procGetUserPreferredUILanguages.Find() != nil {
-		return ""
-	}
-	var numLangs, bufLen uint32
-	ret, _, _ := procGetUserPreferredUILanguages.Call(
-		muiLanguageName,
-		uintptr(unsafe.Pointer(&numLangs)),
-		0,
-		uintptr(unsafe.Pointer(&bufLen)),
-	)
-	if ret == 0 || bufLen == 0 {
-		return ""
-	}
-	buf := make([]uint16, bufLen)
-	ret, _, _ = procGetUserPreferredUILanguages.Call(
-		muiLanguageName,
-		uintptr(unsafe.Pointer(&numLangs)),
-		uintptr(unsafe.Pointer(&buf[0])),
-		uintptr(unsafe.Pointer(&bufLen)),
-	)
-	if ret == 0 {
-		return ""
-	}
-	return strings.TrimSpace(windows.UTF16ToString(buf))
-}
-
-func detectWindowsDefaultUILangID() uint16 {
-	if procGetUserDefaultUILanguage.Find() != nil {
-		return 0
-	}
-	langID, _, _ := procGetUserDefaultUILanguage.Call()
-	return uint16(langID)
-}
-
-func detectWindowsDefaultLocaleName() string {
-	if procGetUserDefaultLocaleName.Find() != nil {
-		return ""
-	}
-	buf := make([]uint16, localeNameMaxBytes)
-	ret, _, _ := procGetUserDefaultLocaleName.Call(
-		uintptr(unsafe.Pointer(&buf[0])),
-		uintptr(len(buf)),
-	)
-	if ret == 0 {
-		return ""
-	}
-	return strings.TrimSpace(windows.UTF16ToString(buf))
 }
 
 func windowsLangIDToLocaleTag(langID uint16) string {
