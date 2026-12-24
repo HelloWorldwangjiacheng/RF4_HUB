@@ -19,6 +19,7 @@ internal sealed partial class Offline
         Put(parent, "package.conf", "stub");
         Expect(Vault.GameCandidates([parent]).SequenceEqual([parent,child]), "ambiguous installs require user selection");
         Fails(() => Vault.GameFolder(parent), "two candidates require an explicit choice");
+        CheckGameDiscoveryLimit();
 
         using var v = new Vault(Combine(temp, "first-play"));
         var setup = Prepare(v);
@@ -79,5 +80,40 @@ internal sealed partial class Offline
         v.EditWorld(w.Id, w.Name, w.Cover, false, true);
         Fails(() => Review(), "an archived game must be recovered explicitly");
         Fails(() => Create(plan), "retries do not bypass archive protection");
+    }
+
+    private void CheckGameDiscoveryLimit()
+    {
+        var root = Combine(temp, "discovery");
+        var first = Combine(root, "C");
+        var second = Combine(root, "A");
+        var last = Combine(root, "B");
+        var nested = Combine(first, "rf4game", "Game");
+        var firstChild = Combine(first, "Game");
+        var secondChild = Combine(second, "Game");
+        foreach (var folder in new[] { first, firstChild, nested, second, secondChild, last, Combine(last, "Game") })
+        {
+            Put(folder, "rf4_x64.exe", "stub");
+            Put(folder, "package.conf", "stub");
+        }
+        var exeOnly = Combine(root, "exe-only");
+        var configOnly = Combine(root, "config-only");
+        Put(exeOnly, "rf4_x64.exe", "stub");
+        Put(configOnly, "package.conf", "stub");
+
+        IEnumerable<string> Roots()
+        {
+            yield return exeOnly;
+            yield return first;
+            yield return configOnly;
+            yield return first;
+            yield return second;
+            yield return secondChild;
+            yield return last;
+            throw new InvalidOperationException("Discovery requested another root after six installations");
+        }
+
+        Expect(Vault.GameCandidates(Roots()).SequenceEqual([first, firstChild, nested, second, secondChild, last]),
+            "game discovery stops at six unique valid installations in root order");
     }
 }
