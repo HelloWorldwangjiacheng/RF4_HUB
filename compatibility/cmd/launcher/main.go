@@ -1167,8 +1167,6 @@ func showFatal(msg string, err error) {
 	}
 }
 
-func showTrayTip(_ string) {}
-
 func resolveWorkDir(configPath string) string {
 	candidates := []string{"."}
 	if exe, err := os.Executable(); err == nil {
