@@ -384,7 +384,7 @@ function matchMods(s) {
   const { client, server, enabled } = supportNeeds(s)
   const issues = []
   const incompatible = []
-  const pending = new Set()
+  const pending = new Map()
   const ids = new Set(enabled.map(m => m.id.toLowerCase()))
   if (ids.size !== enabled.length) issues.push(tr('同一个 MOD 只能选一个版本。'))
   for (const m of enabled) {
@@ -395,8 +395,10 @@ function matchMods(s) {
     if (!['*', version].includes(m.gameVersion))
       issues.push(m.name + tr(' 适配游戏 ') + m.gameVersion + tr('，当前为 ') + version + '。')
     if (issues.length !== before) incompatible.push(m.id.toLowerCase())
-    for (const id of m.dependencies)
-      if (!ids.has(id.toLowerCase())) pending.add(id)
+    for (const id of m.dependencies) {
+      const key = id.toLowerCase()
+      if (!ids.has(key) && !pending.has(key)) pending.set(key, id)
+    }
   }
   if (client && !s.frameworkId) changeEdition(s,'client',true)
   if (server && pkg(s.serverId).kind !== 'enhanced') {
@@ -417,7 +419,7 @@ function matchMods(s) {
           needsServer ? badge(true, true) : tag(edition(mode(s) >= 2), mode(s) >= 2 ? 'good' : 'neutral')
         )
     ) +
-    (pending.size ? hint(tr('预览时将查找前置') + ' · ' + [...pending].map(esc).join('、')) : '') +
+    (pending.size ? hint(tr('预览时将查找前置') + ' · ' + [...pending.values()].map(esc).join('、')) : '') +
     (s.mods.some(x=>x.enabled && x.packageId.startsWith('@mod:')) ?
       hint(tr('先检查本地 MOD。缺少前置时，可导入本地包或确认联网获取。')) : '') +
     (issues.length
