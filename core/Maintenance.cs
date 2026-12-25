@@ -95,14 +95,13 @@ public sealed partial class Vault
         try { Commit(); }
         catch { State.Preferences = previous; State.StableCheckedAt = checkedAt; throw; }
     }
-    public long DownloadSize() => Disk.Files(Combine(Root, "downloads")).Sum(x => new FileInfo(x).Length);
+    private IEnumerable<string> RemovableDownloads() => Disk.Files(Combine(Root, "downloads"))
+        .Where(file => GetExtension(file) is ".zip" or ".part");
+    public long DownloadSize() => RemovableDownloads().Sum(file => new FileInfo(file).Length);
     public void ClearDownloads()
     {
-        foreach (var file in Disk.Files(Combine(Root, "downloads")).ToArray())
-        {
-            if (GetExtension(file) is ".zip" or ".part")
-                File.Delete(file);
-        }
+        foreach (var file in RemovableDownloads().ToArray())
+            File.Delete(file);
         State.ModReceipts.Clear();
         Commit("清理下载缓存", "已安装内容仍然可用");
     }
