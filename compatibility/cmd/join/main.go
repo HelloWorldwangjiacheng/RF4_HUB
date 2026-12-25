@@ -287,17 +287,6 @@ func applyHosts(ip string) error {
 	return os.WriteFile(path, []byte(rewriteHosts(string(b), ip)), 0o644)
 }
 
-func resolveIPv4(host string) (string, error) {
-	ip, err := resolveHostIP(host)
-	if err != nil {
-		return "", err
-	}
-	if v4 := ip.To4(); v4 != nil {
-		return v4.String(), nil
-	}
-	return "", errors.New("只支持 IPv4 地址")
-}
-
 // runElevatedArgs 以管理员权限重新运行本程序，并把 args 原样传给子进程。
 func runElevatedArgs(args string) error {
 	exe, err := os.Executable()

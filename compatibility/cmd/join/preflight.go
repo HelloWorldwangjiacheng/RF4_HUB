@@ -296,16 +296,6 @@ func ensureConfigFile(path string) *preflightStep {
 	return nil
 }
 
-func certFilePath(cfg config) string {
-	if cfg.Cert == "" {
-		return filepath.Join(exeDir(), "server.crt")
-	}
-	if filepath.IsAbs(cfg.Cert) {
-		return cfg.Cert
-	}
-	return filepath.Join(exeDir(), cfg.Cert)
-}
-
 func readCertificate(path string) (*x509.Certificate, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {

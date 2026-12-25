@@ -16,8 +16,6 @@ const (
 	panelSysLangCookieName = "last_sys_lang"
 )
 
-func panelIsLang(v string) bool { return panelui.IsLang(v) }
-
 // panelLangFromRequest 读取本次请求应使用的面板语言。
 // 优先级：?lang= 参数 > lang cookie（配合 last_sys_lang 前置识别）> Accept-Language > 默认 zh。
 //
@@ -71,7 +69,5 @@ func setPanelLangCookies(w http.ResponseWriter, lang string) {
 		})
 	}
 }
-
-func panelLangSwitchHTML(lang string) string { return panelui.LangSwitchHTML(lang) }
 
 func renderPanel(raw []byte, lang string) []byte { return panelui.RenderPanel(raw, lang) }
