@@ -8,6 +8,7 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -69,29 +70,7 @@ func WithCmd(ctx context.Context, main, sub int) context.Context {
 }
 
 func cmdKey(main, sub int) string {
-	return itoa(main) + "/" + itoa(sub)
-}
-
-func itoa(v int) string {
-	if v == 0 {
-		return "0"
-	}
-	neg := v < 0
-	if neg {
-		v = -v
-	}
-	var buf [12]byte
-	i := len(buf)
-	for v > 0 {
-		i--
-		buf[i] = byte('0' + v%10)
-		v /= 10
-	}
-	if neg {
-		i--
-		buf[i] = '-'
-	}
-	return string(buf[i:])
+	return strconv.Itoa(main) + "/" + strconv.Itoa(sub)
 }
 
 // Attrs 从 ctx 取出挂载的日志属性（打日志时展开）。
