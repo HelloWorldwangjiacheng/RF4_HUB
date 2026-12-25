@@ -58,12 +58,13 @@ document.addEventListener('change', async event => {
   $('language')?.focus({ preventScroll: true })
 })
 // Dynamic backend messages may carry filenames or versions. Only replace known message boundaries.
-const nativeKeys = Object.keys(translations)
-  .filter(key => translations[key].native)
-  .sort((a, b) => b.length - a.length)
+let nativeKeys
 function nativeText(value) {
   if (!value || language() === 'zh') return value
   if (translations[value.trim()]) return tr(value)
+  nativeKeys ??= Object.keys(translations)
+    .filter(key => translations[key].native)
+    .sort((a, b) => b.length - a.length)
   const prefix = nativeKeys.find(k => value.startsWith(k))
   const suffix = nativeKeys.find(k => value.endsWith(k) && k.length + (prefix?.length || 0) <= value.length)
   return (
