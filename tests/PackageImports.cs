@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -122,6 +123,41 @@ internal sealed partial class Offline
         var changed = reopened.ImportMod(mod, work);
         Expect(changed.Id != modId && changed.Digest != reopened.State.Package(modId).Digest,
             "retry with changed mod content registers a separate package");
+        CheckStageCleanup();
+    }
+
+    private void CheckStageCleanup()
+    {
+        var root = Combine(temp, "cleanup-library");
+        var old = Combine(root, "staging", NewId(), "old");
+        using var output = new StringWriter();
+        using var listener = new TextWriterTraceListener(output);
+        string path;
+        FileStream? locked = null;
+        Trace.Listeners.Add(listener);
+        try
+        {
+            using (var vault = new Vault(root))
+            {
+                Put(old, "entry.txt", "rollback");
+                using var stage = new Vault.Stage(vault);
+                path = stage.Path;
+                locked = File.Create(Combine(path, "private-entry.txt"));
+            }
+            using var retry = new Vault(root, existingOnly: true);
+            Expect(Directory.Exists(path) && output.ToString() ==
+                $"Stage cleanup failed during Dispose (IOException){Environment.NewLine}" +
+                $"Stage cleanup failed during Recover (IOException){Environment.NewLine}",
+                "stage cleanup reports failure without exposing paths");
+        }
+        finally
+        {
+            Trace.Listeners.Remove(listener);
+            locked?.Dispose();
+        }
+        using var reopened = new Vault(root, existingOnly: true);
+        Expect(!Directory.Exists(path) && File.ReadAllText(Combine(old, "entry.txt")) == "rollback",
+            "restart retries unlocked staging and keeps rollback data without a journal");
     }
 
     private void CheckStagedPackages(string clientZip, string serverZip, ServerRelease release, CommunityMod entry)
