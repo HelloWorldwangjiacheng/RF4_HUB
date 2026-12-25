@@ -20,10 +20,14 @@ const artPicker = i =>
     .join('') +
   '</div></fieldset>'
 const getArt = () => Number(dlg.querySelector('[name=cover]:checked')?.value || 0)
+function worldNameTaken(name) {
+  const key = name.toLowerCase()
+  return db.worlds.some(w => w.name.toLowerCase() === key)
+}
 function newName(stem) {
   let i = 1,
     name = stem
-  while (db.worlds.some(x => x.name === name)) name = stem + ' ' + ++i
+  while (worldNameTaken(name)) name = stem + ' ' + ++i
   return name
 }
 function plannedPack(id) {
@@ -653,10 +657,7 @@ function readDraft(validate = true) {
   const d = draft
   if (!d.id) {
     d.name = $('envName').value.trim()
-    if (
-      validate &&
-      (!d.name || d.name.length > 40 || db.worlds.some(w => w.name.toLowerCase() === d.name.toLowerCase()))
-    ) {
+    if (validate && (!d.name || d.name.length > 40 || worldNameTaken(d.name))) {
       $('envName').setCustomValidity(tr('请使用不同的环境名称（1–40 字）'))
       $('envName').oninput = () => $('envName').setCustomValidity('')
       $('envName').reportValidity()
