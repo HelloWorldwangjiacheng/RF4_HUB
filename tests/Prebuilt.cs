@@ -254,5 +254,22 @@ internal sealed partial class Offline
         var client = legacy with { SimulatorCommit=host.Commit, OfcmApi=r.Api, Rf4ssHostApi=">=1 <2", Capabilities=["request-hooks"] };
         client.Validate(r,game,r.Api);
         Fails(()=>(client with { Capabilities=["different"] }).Validate(r,game,r.Api),"client and server must publish the same requirements");
+
+        JsonElement Model() => JsonSerializer.SerializeToElement(session.Model(false), Disk.Json).GetProperty("ofcm");
+        var before = Model();
+        var fallbackPackage = ready! with { Id = NewId(), Source = Vault.Fallback.Commit, Version = Vault.Fallback.ServerVersion,
+            ServerApi = Vault.Fallback.Api, Host = Vault.Fallback.Host, Pair = null };
+        v.State.Packages.Insert(0, fallbackPackage);
+        var after = Model();
+        var expected = v.Builds().Select(b => new {
+            b.Commit, b.Date, b.Title, b.Stock, b.Simulator, b.Api, b.Game, b.Go, b.ServerVersion, b.Release, b.Compatibility, b.Host,
+            resourceTags = v.ResourceTags(b).ToArray(),
+            clientReady = false, serverReady = b.Commit == commit || b.Commit == fallbackPackage.Source,
+            clientAvailable = v.CanPrepare(b, true), serverAvailable = v.CanPrepare(b, false)
+        });
+        Expect(JsonElement.DeepEquals(after.GetProperty("builds"), JsonSerializer.SerializeToElement(expected, Disk.Json)) &&
+            before.GetProperty("compatibleBuilds").EnumerateArray().Select(x => x.GetString()).SequenceEqual([ready!.Id]) &&
+            after.GetProperty("compatibleBuilds").EnumerateArray().Select(x => x.GetString()).SequenceEqual([ready.Id, fallbackPackage.Id]),
+            "model preserves build order and compatible package ids");
     }
 }
