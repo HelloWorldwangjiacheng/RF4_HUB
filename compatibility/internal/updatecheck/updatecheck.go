@@ -223,6 +223,9 @@ func (c *Checker) Check(ctx context.Context, currentVersion, currentBuildTs stri
 
 // fetchManifest 按序尝试各镜像，第一个返回合法 manifest 的源胜出。
 func (c *Checker) fetchManifest(ctx context.Context) (*Manifest, error) {
+	if len(c.sources) == 0 {
+		return nil, errors.New("未配置更新源")
+	}
 	var errs []error
 	for _, src := range c.sources {
 		manifest, err := c.fetchOne(ctx, src)
