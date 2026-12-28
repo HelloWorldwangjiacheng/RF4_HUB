@@ -1,0 +1,59 @@
+{
+    "schemaVersion":  1,
+    "platform":  "steam-win64",
+    "gameVersion":  "4.0.25725",
+    "appId":  "766570",
+    "buildId":  "27652027",
+    "depotId":  "766571",
+    "depotManifestId":  "7517550554706041765",
+    "scope":  "key-files",
+    "source":  "local-steam-client",
+    "review":  "candidate",
+    "files":  [
+                  {
+                      "path":  "rf4_x64.exe",
+                      "bytes":  681912,
+                      "sha256":  "778720ed19aaddd66306386d4f018218ce373ff7ec63ba7b5cabc1a7da375abd"
+                  },
+                  {
+                      "path":  "GameAssembly.dll",
+                      "bytes":  171734968,
+                      "sha256":  "779db222305298aaead2a114be41fdce4d8aa04252d2cfa0810e3920c9b2ba9c"
+                  },
+                  {
+                      "path":  "UnityPlayer.dll",
+                      "bytes":  36857272,
+                      "sha256":  "c1ba403870a4a230086ec1e6f90764966b5018fce8b48976d8d4c7a740302267"
+                  },
+                  {
+                      "path":  "baselib.dll",
+                      "bytes":  243640,
+                      "sha256":  "ca92ee0d9f5115ef45e9672a20fbbe09bcf52059fa08f1da2f4cafc5157bb066"
+                  },
+                  {
+                      "path":  "rf4_x64_Data/boot.config",
+                      "bytes":  173,
+                      "sha256":  "207c7192969b8622b2574150388c5c44c811220c6302381a3c5a1b1522fda960"
+                  },
+                  {
+                      "path":  "rf4_x64_Data/globalgamemanagers",
+                      "bytes":  2689412,
+                      "sha256":  "c7626032a86ff405e9ad6e760053270aa5b1334316beae5f9ca1aef0a5016242"
+                  },
+                  {
+                      "path":  "rf4_x64_Data/globalgamemanagers.assets",
+                      "bytes":  1013348,
+                      "sha256":  "3d4a3b673925a9db21b5c3f34310f89de589c6ab1b0fe117b6b015803315544a"
+                  },
+                  {
+                      "path":  "rf4_x64_Data/Plugins/x86_64/lib_burst_generated.dll",
+                      "bytes":  840632,
+                      "sha256":  "57c2f5b480dfe8d9149c9ffbc286b80b05fd7051c331e814dfa76dc441c7179f"
+                  },
+                  {
+                      "path":  "package.conf",
+                      "bytes":  23439,
+                      "sha256":  "f4a6ef6fb988fffc00c5b68dad6b95fda01114b622fc0cba3c58aca3bb231d1a"
+                  }
+              ]
+}
