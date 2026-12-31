@@ -71,6 +71,9 @@ function buildChoice(s, side) {
 function resourceVersion(p) {
   return p.pair?.resourceTag || p.version.split('+')[0]
 }
+function stockOf(setup) {
+  return setup.serverId === '@enhanced' ? setup.stockTag || model.ofcm.stock : resourceVersion(pkg(setup.serverId))
+}
 function supportsResources(r, stock) {
   return r.resourceTags ? r.resourceTags.includes(stock) : r.stock === stock
 }
@@ -111,8 +114,7 @@ function chooseBuild(s, side, choice, stock) {
   return true
 }
 function changeEdition(s, side, enabled, requested) {
-  const service=pkg(s.serverId)
-  const stock=s.serverId==='@enhanced' ? s.stockTag||model.ofcm.stock : resourceVersion(service)
+  const stock = stockOf(s)
   const choice=requested || buildChoice(s,side)
   if(enabled) return chooseBuild(s,side,choice,stock)
   s[side+'Revision']=choice
@@ -244,7 +246,7 @@ function releaseOptions(rows, current) {
 function editionBuilds(s) {
   if (!s.baseId) return '<div class="fields">'+['客户端增强版本','服务端增强版本'].map((label,i)=>
     select('demoBuild'+i,tr(label),[['demo',tr('最新兼容版本')]],'demo')).join('')+'</div>'
-  const stock = s.serverId === '@enhanced' ? s.stockTag || model.ofcm.stock : resourceVersion(pkg(s.serverId))
+  const stock = stockOf(s)
   const version = base(s.baseId).version
   const tags = [...new Set([stock, ...serverChoices(version).filter(p=>p.kind==='server').map(p=>p.version)])]
   const service = !draft.id && tags.length > 1

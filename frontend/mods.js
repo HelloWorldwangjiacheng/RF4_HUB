@@ -561,8 +561,6 @@ function chooseDraftMods(preselected = draft.setup.mods, view = 'local', editing
     const disabled = s.mods.filter(x => !x.enabled && initial.get(x.packageId)?.enabled)
     const changed = d.id && (s.serverId !== d.setup.serverId || s.frameworkId !== d.setup.frameworkId)
     const protectedServer = s.keepPureServer && supportNeeds(s).server
-    const stockOf = setup => setup.serverId === '@enhanced' ? setup.stockTag || model.ofcm.stock :
-      resourceVersion(pkg(setup.serverId))
     const forceCopy = !!d.id && (protectedServer || stockOf(s) !== stockOf(d.setup))
     const copyChoice = changed && !forceCopy
     $('supportReport').innerHTML =
