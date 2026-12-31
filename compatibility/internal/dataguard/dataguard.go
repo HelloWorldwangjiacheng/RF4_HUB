@@ -56,6 +56,7 @@ type Snapshot struct {
 // Manifest 描述一次快照的内容，落在快照目录内的 manifest.json。
 // 只用标准库，方便用户自己查看与手工恢复。
 type Manifest struct {
+	Layout    string    `json:"layout,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	Source    string    `json:"source"`
 	Files     []File    `json:"files"`
@@ -249,6 +250,20 @@ func (g *Guard) copyTree(src, dst, skip string, snap *Snapshot, manifest *Manife
 	if err != nil {
 		return fmt.Errorf("读取 %s: %w", src, err)
 	}
+	// Only wrap snapshots that would collide with the root metadata. Use the
+	// same directory listing for the decision and the copy, including on Windows.
+	if src == g.DataDir {
+		for _, entry := range entries {
+			if strings.EqualFold(entry.Name(), manifestName) {
+				manifest.Layout = payloadLayout
+				dst = filepath.Join(dst, payloadLayout)
+				if err := os.Mkdir(dst, 0o755); err != nil {
+					return fmt.Errorf("创建快照数据目录: %w", err)
+				}
+				break
+			}
+		}
+	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
 	for _, entry := range entries {
 		srcPath := filepath.Join(src, entry.Name())
@@ -312,7 +327,7 @@ func writeManifest(dir string, manifest Manifest) error {
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(dir, "manifest.json")
+	path := filepath.Join(dir, manifestName)
 	if err := os.WriteFile(path, data, 0o644); err != nil {
 		return fmt.Errorf("写 manifest: %w", err)
 	}
@@ -348,33 +363,31 @@ func (g *Guard) prune() {
 // 只覆盖快照里有的文件并清掉主库旁路文件；快照外的用户文件不删除，
 // 避免把用户另外放进去的东西（例如自建的说明文件）一并抹掉。
 func (g *Guard) Restore(snap *Snapshot) error {
-	if snap == nil || strings.TrimSpace(snap.Dir) == "" {
-		return errors.New("没有可用的快照")
-	}
-	if _, err := os.Stat(snap.Dir); err != nil {
-		return fmt.Errorf("快照不可用: %w", err)
-	}
-	// 先清掉迁移可能产生的旁路文件，再回填快照内容。
-	if err := g.ClearSidecars(); err != nil {
-		return err
-	}
-	return g.restoreTree(snap.Dir, g.DataDir)
+	return g.restore(snap, false)
 }
 
 // RestoreExact removes files introduced after the snapshot before restoring it.
 // Use this when replacing a data directory where preserving extra files would
 // leave part of the attempted import behind.
 func (g *Guard) RestoreExact(snap *Snapshot) error {
-	if snap == nil || strings.TrimSpace(snap.Dir) == "" {
-		return errors.New("没有可用的快照")
-	}
-	if _, err := os.Stat(snap.Dir); err != nil {
-		return fmt.Errorf("快照不可用: %w", err)
-	}
-	if err := g.clearCurrentData("清理当前 data 文件"); err != nil {
+	return g.restore(snap, true)
+}
+
+func (g *Guard) restore(snap *Snapshot, exact bool) error {
+	// Resolve and check the snapshot before removing live files or sidecars.
+	source, err := snap.restoreSource()
+	if err != nil {
 		return err
 	}
-	return g.Restore(snap)
+	if exact {
+		if err := g.clearCurrentData("清理当前 data 文件"); err != nil {
+			return err
+		}
+	}
+	if err := g.ClearSidecars(); err != nil {
+		return err
+	}
+	return g.restoreTree(source, g.DataDir, source == snap.Dir)
 }
 
 func (g *Guard) clearCurrentData(removeContext string) error {
@@ -455,14 +468,14 @@ func copyImportTree(src, dst, skip string) error {
 	return nil
 }
 
-func (g *Guard) restoreTree(src, dst string) error {
+func (g *Guard) restoreTree(src, dst string, skipMetadata bool) error {
 	entries, err := os.ReadDir(src)
 	if err != nil {
 		return fmt.Errorf("读取快照 %s: %w", src, err)
 	}
 	for _, entry := range entries {
-		// manifest.json 是快照元数据，不属于原目录内容。
-		if entry.Name() == "manifest.json" {
+		// 只有平铺快照根目录的清单是元数据。
+		if skipMetadata && entry.Name() == manifestName {
 			continue
 		}
 		srcPath := filepath.Join(src, entry.Name())
@@ -471,7 +484,7 @@ func (g *Guard) restoreTree(src, dst string) error {
 			if err := os.MkdirAll(dstPath, 0o755); err != nil {
 				return fmt.Errorf("创建 %s: %w", dstPath, err)
 			}
-			if err := g.restoreTree(srcPath, dstPath); err != nil {
+			if err := g.restoreTree(srcPath, dstPath, false); err != nil {
 				return err
 			}
 			continue

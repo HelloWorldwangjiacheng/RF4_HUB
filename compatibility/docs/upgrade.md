@@ -148,6 +148,8 @@ database disk image is malformed: malformed database schema (bclp_5089) (11)
 ④ 启动旧版
 ```
 
+手动恢复前先查看快照根目录的 `manifest.json`。如果清单标有 `"layout": "payload"`，请复制快照内 `payload/` 目录的全部内容，保留其中的 `manifest.json`。其余快照直接复制根目录内容，跳过根目录的清单，保留子目录里的同名文件。旧快照如果在文件列表中列出了根目录的 `manifest.json`，该原件可能已被清单覆盖，请改用其他完整备份。
+
 迁移是单向的：**新版库不能给旧版用**。回退必须用升级前的备份，不能拿新版生成的 `data/` 直接喂旧版。
 
 > 快照里如果带着 `-wal`/`-shm`，说明备份时那个库正带着未合并的进度——一起还原才是还原到
