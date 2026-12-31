@@ -46,6 +46,14 @@ jobs:
           npm ci --ignore-scripts
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node --test Translations.cjs
+      - name: Check main UI behavior
+        working-directory: tests
+        run: |
+          # Translations, standalone themes and release tests have dedicated steps.
+          $files = @(Get-ChildItem -LiteralPath . -File -Filter '*.cjs' -Force |
+            Where-Object { $_.Name -notin 'Translations.cjs', 'FreeThemes.cjs', 'Preview.cjs', 'Stable.cjs' })
+          if (!$files.Count) { throw 'No main UI behavior tests found' }
+          node --test $files.FullName
       - name: Ensure WebView2 Runtime
         shell: pwsh
         timeout-minutes: 5
