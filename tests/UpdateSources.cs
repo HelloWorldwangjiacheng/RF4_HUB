@@ -50,6 +50,21 @@ internal sealed partial class Offline
             GitHubSource.DownloadUrls("https://ghproxy.net/", "https://go.dev/dl/go.zip")
                 .SequenceEqual(["https://go.dev/dl/go.zip"]),
             "GitHub mirror applies to GitHub URLs and preserves official fallback");
+        const string mirror = "https://ghproxy.net/";
+        var apiAsset = "https://api.github.com/repos/example/release/assets/1";
+        Expect(GitHubSource.DownloadAttempts("", official).SequenceEqual([
+                (official, false, 1, false), (official, false, 2, false), (official, false, 3, true)]) &&
+            GitHubSource.DownloadAttempts(mirror, official, official).SequenceEqual([
+                (mirror + official, true, 1, false), (official, false, 2, false), (mirror + official, true, 3, true)]) &&
+            GitHubSource.DownloadAttempts(mirror, apiAsset, official).SequenceEqual([
+                (mirror + apiAsset, true, 1, false), (mirror + official, true, 2, false),
+                (apiAsset, false, 3, false), (official, false, 4, true)]),
+            "download attempts cycle one or two sources and visit all four sources");
+        // A generated mirror URL can also be an explicitly supplied source.
+        Expect(GitHubSource.DownloadAttempts(mirror, official, mirror + official).SequenceEqual([
+                (mirror + official, false, 1, false), (official, false, 2, false), (mirror + official, false, 3, true)]),
+            "download attempts keep exact official URLs distinct from mirrors");
+
         var apiQuery = "https://api.github.com/repos/OpenFisherCommunity/OFCM/releases?per_page=8&page=1";
         Expect(GitHubSource.Mirror("https://mirror.test/?url={url}", apiQuery) ==
             "https://mirror.test/?url=" + Uri.EscapeDataString(apiQuery) &&
@@ -176,8 +191,10 @@ internal sealed partial class Offline
         fallbackVault.State.Releases.Clear();
         fallbackVault.State.Releases.Add(releases.Single());
         fallbackVault.Preferences(fallbackVault.State.Preferences with { UpdateMirror = "https://ghproxy.test/" });
+        serverFeed.Requested.Clear();
         var officialInstalled = fallbackVault.Download(fixture.Tag, new()).GetAwaiter().GetResult();
-        Expect(officialInstalled.Version == fixture.Tag && serverFeed.Requested.Contains(officialAsset),
+        var mirrorZip = $"https://ghproxy.test/https://github.com/OpenFisherCommunity/rf4_server_simulator/releases/download/{fixture.Tag}/{releases.Single().Name}";
+        Expect(officialInstalled.Version == fixture.Tag && serverFeed.Requested.SequenceEqual([mirrorAsset, mirrorZip, officialAsset]),
             "RF4SS download falls back to the official asset after both mirror URLs fail");
 
         var catalog = JsonSerializer.Serialize(new

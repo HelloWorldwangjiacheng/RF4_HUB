@@ -113,34 +113,31 @@ public sealed partial class Vault
         var meta=new ServerRelease(release.Tag,revision.Game,name,file.Bytes,file.Sha256,file.Id);
         var official=new[] { "https://github.com/OpenFisherCommunity/OFCM/releases/download/"+release.Tag+"/"+name,
             OfcmRepo+"releases/assets/"+file.Id };
-        var urls=GitHubSource.DownloadUrls(State.Preferences.UpdateMirror, official).ToArray();
-        var mirrored=urls.Except(official, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
-        var attempts=Math.Max(3, urls.Length);
-        for (var attempt=0; attempt<attempts; attempt++)
+        foreach (var attempt in GitHubSource.DownloadAttempts(State.Preferences.UpdateMirror, official))
         {
             work.Token.ThrowIfCancellationRequested();
             try
             {
-                await Fetch(urls[attempt%urls.Length],part,meta,work, interop ? "下载客户端互操作组件" : client ? "下载客户端增强包" : release.Server != null ? "下载预编译服务端" : "下载服务端补丁", RevisionFeed);
+                await Fetch(attempt.Url,part,meta,work, interop ? "下载客户端互操作组件" : client ? "下载客户端增强包" : release.Server != null ? "下载预编译服务端" : "下载服务端补丁", RevisionFeed);
                 if (new FileInfo(part).Length!=file.Bytes) throw new IOException("下载未完成，请重试。");
                 if (Disk.Transfer(part,null,name,work,"核对发布摘要").Sha256!=file.Sha256)
                 {
                     File.Delete(part);
-                    if (mirrored.Contains(urls[attempt%urls.Length]) && attempt<attempts-1) continue;
+                    if (attempt.IsMirror && !attempt.IsLast) continue;
                     throw new HubError("增强包摘要不符，请重新检查版本。");
                 }
                 File.Move(part,path,true);
                 return path;
             }
-            catch (HubError) when (mirrored.Contains(urls[attempt%urls.Length]) && attempt<attempts-1)
+            catch (HubError) when (attempt.IsMirror && !attempt.IsLast)
             {
                 if (File.Exists(part)) File.Delete(part);
             }
             catch (Exception e) when (!work.Token.IsCancellationRequested &&
                 e is IOException or HttpRequestException or TaskCanceledException)
             {
-                if (attempt==attempts-1) throw new HubError("增强包下载失败，请检查版本或重试。");
-                await Task.Delay(350*(attempt+1),work.Token);
+                if (attempt.IsLast) throw new HubError("增强包下载失败，请检查版本或重试。");
+                await Task.Delay(350 * attempt.Number, work.Token);
             }
         }
         throw new InvalidOperationException();

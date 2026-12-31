@@ -55,6 +55,21 @@ internal static class GitHubSource
             if (seen.Add(url)) yield return url;
     }
 
+    // Try each distinct source at least once. A short list cycles to three attempts.
+    // Callers decide which failures allow a retry and how to handle partial files.
+    internal static IEnumerable<(string Url, bool IsMirror, int Number, bool IsLast)> DownloadAttempts(
+        string mirror, params string[] official)
+    {
+        var urls = DownloadUrls(mirror, official).ToArray();
+        if (urls.Length == 0) yield break;
+        int count = Math.Max(3, urls.Length);
+        for (int i = 0; i < count; i++)
+        {
+            var url = urls[i % urls.Length];
+            yield return (url, !official.Contains(url, StringComparer.Ordinal), i + 1, i + 1 == count);
+        }
+    }
+
     internal static bool SafeRedirect(Uri uri) => uri.IsAbsoluteUri && uri.Scheme == Uri.UriSchemeHttps &&
         uri.IsDefaultPort && string.IsNullOrEmpty(uri.UserInfo);
 }

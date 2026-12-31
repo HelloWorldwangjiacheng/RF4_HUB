@@ -229,21 +229,18 @@ public sealed partial class Vault
         if (release.AssetId > 0)
             official.Add(Api + "/releases/assets/" + release.AssetId);
         official.Add("https://github.com/" + Repo + "/releases/download/" + tag + "/" + release.Name);
-        var urls = GitHubSource.DownloadUrls(State.Preferences.UpdateMirror, official.ToArray()).ToList();
-        var mirrored = urls.Except(official, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
         Disk.Space(Root, release.Bytes);
-        var attempts = Math.Max(3, urls.Count);
-        for (int i = 0; i < attempts; i++)
+        foreach (var attempt in GitHubSource.DownloadAttempts(State.Preferences.UpdateMirror, official.ToArray()))
         {
-            work.Report(i == 0 ? "连接社区发布页" : "重新连接下载", 0, release.Bytes, tag);
+            work.Report(attempt.Number == 1 ? "连接社区发布页" : "重新连接下载", 0, release.Bytes, tag);
             try
             {
-                await Fetch(urls[i % urls.Count], part, release, work, client:ServerFeed);
+                await Fetch(attempt.Url, part, release, work, client:ServerFeed);
                 if (new FileInfo(part).Length != release.Bytes) throw new IOException("下载未完成，请重试。");
                 if (Disk.Transfer(part, null, release.Name, work, "核对发布摘要").Sha256 != release.Sha256)
                 {
                     File.Delete(part);
-                    if (i < attempts - 1) continue;
+                    if (!attempt.IsLast) continue;
                     throw new HubError("服务端 SHA-256 不匹配，已丢弃未通过校验的下载。");
                 }
                 File.Move(part, final, true);
@@ -252,11 +249,11 @@ public sealed partial class Vault
             catch (Exception e) when (!work.Token.IsCancellationRequested &&
                 e is IOException or HttpRequestException or TaskCanceledException)
             {
-                if (i == attempts - 1) break;
-                await Task.Delay(400 * (1 + i), work.Token);
+                if (attempt.IsLast) break;
+                await Task.Delay(400 * attempt.Number, work.Token);
             }
             catch (HubError) when (!work.Token.IsCancellationRequested &&
-                mirrored.Contains(urls[i % urls.Count]) && i < attempts - 1)
+                attempt.IsMirror && !attempt.IsLast)
             {
                 if (File.Exists(part)) File.Delete(part);
             }

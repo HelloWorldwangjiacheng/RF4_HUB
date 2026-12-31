@@ -162,15 +162,12 @@ public sealed partial class Vault
             if (!string.IsNullOrEmpty(selected.Tag))
                 official.Add("https://github.com" + new Uri(item.Repo).AbsolutePath.TrimEnd('/') +
                     "/releases/download/" + selected.Tag + "/" + selected.Name);
-            var urls = GitHubSource.DownloadUrls(State.Preferences.UpdateMirror, official.ToArray()).ToArray();
-            var mirrored = urls.Except(official, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
-            var attempts = Math.Max(3, urls.Length);
             Exception? last = null;
-            for (int i = 0; i < attempts; i++)
+            foreach (var attempt in GitHubSource.DownloadAttempts(State.Preferences.UpdateMirror, official.ToArray()))
             {
                 try
                 {
-                    await Fetch(urls[i % urls.Length], path, release, work, "下载 MOD", ModFeed);
+                    await Fetch(attempt.Url, path, release, work, "下载 MOD", ModFeed);
                     var length = new FileInfo(path).Length;
                     if (length != selected.Bytes)
                     {
@@ -180,7 +177,7 @@ public sealed partial class Vault
                     if (Disk.Sha(path) != selected.Sha256)
                     {
                         File.Delete(path);
-                        if (mirrored.Contains(urls[i % urls.Length]) && i < attempts - 1) continue;
+                        if (attempt.IsMirror && !attempt.IsLast) continue;
                         throw new HubError("作者发布包校验失败，已停止导入。");
                     }
                     last = null;
@@ -193,11 +190,11 @@ public sealed partial class Vault
                     if (e is HubError)
                     {
                         if (File.Exists(path)) File.Delete(path);
-                        if (!mirrored.Contains(urls[i % urls.Length]) || i == attempts - 1) throw;
+                        if (!attempt.IsMirror || attempt.IsLast) throw;
                         continue;
                     }
-                    if (i == attempts - 1) break;
-                    await Task.Delay(400 * (1 + i), work.Token);
+                    if (attempt.IsLast) break;
+                    await Task.Delay(400 * attempt.Number, work.Token);
                 }
             }
             if (last != null) throw last as HubError ?? new HubError("社区发布页连接中断，已保留可续传的部分。");
